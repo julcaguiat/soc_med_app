@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Social Media App</title>
+</head>
+<body>
+
+<h1>Social Media Frontend</h1>
+
+<!-- REGISTER -->
+<h2>Register</h2>
+<input id="reg-user" placeholder="username">
+<input id="reg-pass" placeholder="password" type="password">
+<button onclick="register()">Register</button>
+
+<!-- LOGIN -->
+<h2>Login</h2>
+<input id="login-user" placeholder="username">
+<input id="login-pass" placeholder="password" type="password">
+<button onclick="login()">Login</button>
+
+<hr>
+
+<!-- CREATE MESSAGE -->
+<h2>Create Message</h2>
+<input id="msg-user-id" placeholder="account id">
+<input id="msg-text" placeholder="message text">
+<button onclick="createMessage()">Post</button>
+
+<hr>
+
+<!-- GET ALL MESSAGES -->
+<h2>All Messages</h2>
+<button onclick="getMessages()">Load Messages</button>
+
+<ul id="messages"></ul>
+
+<hr>
+
+<!-- DELETE MESSAGE -->
+<h2>Delete Message</h2>
+<input id="delete-id" placeholder="message id">
+<button onclick="deleteMessage()">Delete</button>
+
+<hr>
+
+<!-- UPDATE MESSAGE -->
+<h2>Update Message</h2>
+<input id="update-id" placeholder="message id">
+<input id="update-text" placeholder="new text">
+<button onclick="updateMessage()">Update</button>
+
+<script>
+
+// REGISTER
+function register() {
+    fetch("http://localhost:8080/register", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            username: document.getElementById("reg-user").value,
+            password: document.getElementById("reg-pass").value
+        })
+    })
+    .then(res => res.json())
+    .then(data => alert("Registered: " + JSON.stringify(data)))
+    .catch(() => alert("Register failed"));
+}
+
+// LOGIN
+function login() {
+    fetch("http://localhost:8080/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            username: document.getElementById("login-user").value,
+            password: document.getElementById("login-pass").value
+        })
+    })
+    .then(res => res.json())
+    .then(data => alert("Login success: " + JSON.stringify(data)))
+    .catch(() => alert("Login failed"));
+}
+
+// CREATE MESSAGE
+function createMessage() {
+    fetch("http://localhost:8080/messages", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            posted_by: parseInt(document.getElementById("msg-user-id").value),
+            message_text: document.getElementById("msg-text").value,
+            time_posted_epoch: Math.floor(Date.now()/1000)
+        })
+    })
+    .then(res => res.json())
+    .then(data => alert("Message created"))
+    .catch(() => alert("Error creating message"));
+}
+
+// GET ALL MESSAGES
+function getMessages() {
+    fetch("http://localhost:8080/messages")
+    .then(res => res.json())
+    .then(data => {
+        let list = document.getElementById("messages");
+        list.innerHTML = "";
+
+        data.forEach(msg => {
+            let li = document.createElement("li");
+            li.textContent = `ID:${msg.message_id} | ${msg.message_text}`;
+            list.appendChild(li);
+        });
+    });
+}
+
+// DELETE MESSAGE
+function deleteMessage() {
+    let id = document.getElementById("delete-id").value;
+
+    fetch(`http://localhost:8080/messages/${id}`, {
+        method: "DELETE"
+    })
+    .then(() => alert("Deleted"));
+}
+
+// UPDATE MESSAGE
+function updateMessage() {
+    let id = document.getElementById("update-id").value;
+    let text = document.getElementById("update-text").value;
+
+    fetch(`http://localhost:8080/messages/${id}`, {
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ message_text: text })
+    })
+    .then(() => alert("Updated"));
+}
+
+</script>
+
+</body>
+</html>

@@ -3,58 +3,106 @@
 <head>
     <title>Social Media App</title>
 </head>
+
 <body>
 
-<h1>Social Media Frontend</h1>
+<h1>Social Media App</h1>
 
-<!-- REGISTER -->
-<h2>Register</h2>
-<input id="reg-user" placeholder="username">
-<input id="reg-pass" placeholder="password" type="password">
-<button onclick="register()">Register</button>
+<!-- AUTH VIEW -->
+<div id="auth-view">
 
-<!-- LOGIN -->
-<h2>Login</h2>
-<input id="login-user" placeholder="username">
-<input id="login-pass" placeholder="password" type="password">
-<button onclick="login()">Login</button>
+    <h2>Register</h2>
+    <input id="reg-user" placeholder="username">
+    <input id="reg-pass" placeholder="password" type="password">
+    <button onclick="register()">Register</button>
 
-<hr>
+    <h2>Login</h2>
+    <input id="login-user" placeholder="username">
+    <input id="login-pass" placeholder="password" type="password">
+    <button onclick="login()">Login</button>
 
-<!-- CREATE MESSAGE -->
-<h2>Create Message</h2>
-<input id="msg-user-id" placeholder="account id">
-<input id="msg-text" placeholder="message text">
-<button onclick="createMessage()">Post</button>
+</div>
 
 <hr>
 
-<!-- GET ALL MESSAGES -->
-<h2>All Messages</h2>
-<button onclick="getMessages()">Load Messages</button>
+<!-- FEED VIEW -->
+<div id="feed-view" style="display:none;">
 
-<ul id="messages"></ul>
+    <button onclick="logout()">Logout</button>
 
-<hr>
+    <h2>Create Message</h2>
+    <input id="msg-text" placeholder="message text">
+    <button onclick="createMessage()">Post</button>
 
-<!-- DELETE MESSAGE -->
-<h2>Delete Message</h2>
-<input id="delete-id" placeholder="message id">
-<button onclick="deleteMessage()">Delete</button>
+    <h2>All Messages</h2>
+    <button onclick="getMessages()">Load Messages</button>
 
-<hr>
+    <ul id="messages"></ul>
 
-<!-- UPDATE MESSAGE -->
-<h2>Update Message</h2>
-<input id="update-id" placeholder="message id">
-<input id="update-text" placeholder="new text">
-<button onclick="updateMessage()">Update</button>
+    <hr>
+
+    <h2>Delete Message</h2>
+    <input id="delete-id" placeholder="message id">
+    <button onclick="deleteMessage()">Delete</button>
+
+    <h2>Update Message</h2>
+    <input id="update-id" placeholder="message id">
+    <input id="update-text" placeholder="new text">
+    <button onclick="updateMessage()">Update</button>
+
+</div>
 
 <script>
 
-// REGISTER
+const BASE_URL = "http://10.10.100.14:7000";
+
+/* ---------------- VIEW CONTROL ---------------- */
+
+function showFeed() {
+    document.getElementById("auth-view").style.display = "none";
+    document.getElementById("feed-view").style.display = "block";
+}
+
+function showAuth() {
+    document.getElementById("auth-view").style.display = "block";
+    document.getElementById("feed-view").style.display = "none";
+}
+
+/* ---------------- SESSION HANDLING ---------------- */
+
+function setSession(data) {
+    localStorage.setItem("session", JSON.stringify({
+        user: data,
+        loginTime: Date.now()
+    }));
+}
+
+function getSession() {
+    return JSON.parse(localStorage.getItem("session"));
+}
+
+function getUser() {
+    return getSession()?.user;
+}
+
+function isLoggedIn() {
+    return getSession() !== null;
+}
+
+/* Auto-login on page refresh */
+window.onload = function () {
+    if (isLoggedIn()) {
+        showFeed();
+        getMessages();
+    } else {
+        showAuth();
+    }
+};
+
+/* ---------------- AUTH ---------------- */
+
 function register() {
-    fetch("http://localhost:8080/register", {
+    fetch(`${BASE_URL}/register`, {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
@@ -63,13 +111,12 @@ function register() {
         })
     })
     .then(res => res.json())
-    .then(data => alert("Registered: " + JSON.stringify(data)))
+    .then(() => alert("Registered"))
     .catch(() => alert("Register failed"));
 }
 
-// LOGIN
 function login() {
-    fetch("http://localhost:8080/login", {
+    fetch(`${BASE_URL}/login`, {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
@@ -78,29 +125,43 @@ function login() {
         })
     })
     .then(res => res.json())
-    .then(data => alert("Login success: " + JSON.stringify(data)))
+    .then(data => {
+        setSession(data);
+        showFeed();
+        getMessages();
+    })
     .catch(() => alert("Login failed"));
 }
 
-// CREATE MESSAGE
+function logout() {
+    localStorage.removeItem("session");
+    showAuth();
+}
+
+/* ---------------- MESSAGE CRUD ---------------- */
+
 function createMessage() {
-    fetch("http://localhost:8080/messages", {
+
+    let user = getUser();
+    if (!user) {
+        alert("Not logged in");
+        return;
+    }
+
+    fetch(`${BASE_URL}/messages`, {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({
-            posted_by: parseInt(document.getElementById("msg-user-id").value),
+            posted_by: user.account_id,
             message_text: document.getElementById("msg-text").value,
             time_posted_epoch: Math.floor(Date.now()/1000)
         })
     })
-    .then(res => res.json())
-    .then(data => alert("Message created"))
-    .catch(() => alert("Error creating message"));
+    .then(() => getMessages());
 }
 
-// GET ALL MESSAGES
 function getMessages() {
-    fetch("http://localhost:8080/messages")
+    fetch(`${BASE_URL}/messages`)
     .then(res => res.json())
     .then(data => {
         let list = document.getElementById("messages");
@@ -114,27 +175,25 @@ function getMessages() {
     });
 }
 
-// DELETE MESSAGE
 function deleteMessage() {
     let id = document.getElementById("delete-id").value;
 
-    fetch(`http://localhost:8080/messages/${id}`, {
+    fetch(`${BASE_URL}/messages/${id}`, {
         method: "DELETE"
     })
-    .then(() => alert("Deleted"));
+    .then(() => getMessages());
 }
 
-// UPDATE MESSAGE
 function updateMessage() {
     let id = document.getElementById("update-id").value;
     let text = document.getElementById("update-text").value;
 
-    fetch(`http://localhost:8080/messages/${id}`, {
+    fetch(`${BASE_URL}/messages/${id}`, {
         method: "PATCH",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({ message_text: text })
     })
-    .then(() => alert("Updated"));
+    .then(() => getMessages());
 }
 
 </script>
